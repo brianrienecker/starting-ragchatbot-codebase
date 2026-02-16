@@ -28,6 +28,18 @@ function setupEventListeners() {
     chatInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') sendMessage();
     });
+
+    // New chat button
+    document.getElementById('newChatBtn').addEventListener('click', () => {
+        if (currentSessionId) {
+            fetch(`${API_URL}/reset`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: '', session_id: currentSessionId })
+            });
+        }
+        createNewSession();
+    });
     
     
     // Suggested questions
@@ -122,10 +134,17 @@ function addMessage(content, type, sources = null, isWelcome = false) {
     let html = `<div class="message-content">${displayContent}</div>`;
     
     if (sources && sources.length > 0) {
+        const sourceLinks = sources.map(s => {
+            if (s.includes('||')) {
+                const [text, url] = s.split('||', 2);
+                return `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(text)}</a>`;
+            }
+            return escapeHtml(s);
+        }).join(' ');
         html += `
             <details class="sources-collapsible">
                 <summary class="sources-header">Sources</summary>
-                <div class="sources-content">${sources.join(', ')}</div>
+                <div class="sources-content">${sourceLinks}</div>
             </details>
         `;
     }

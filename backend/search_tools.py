@@ -100,10 +100,20 @@ class CourseSearchTool(Tool):
                 header += f" - Lesson {lesson_num}"
             header += "]"
             
-            # Track source for the UI
+            # Track source for the UI (text||url format for clickable links)
             source = course_title
             if lesson_num is not None:
                 source += f" - Lesson {lesson_num}"
+
+            # Try to get a lesson-specific link, then fall back to course link
+            link = None
+            if lesson_num is not None:
+                link = self.store.get_lesson_link(course_title, lesson_num)
+            if not link:
+                link = self.store.get_course_link(course_title)
+            if link:
+                source += f"||{link}"
+
             sources.append(source)
             
             formatted.append(f"{header}\n{doc}")
@@ -112,6 +122,64 @@ class CourseSearchTool(Tool):
         self.last_sources = sources
         
         return "\n\n".join(formatted)
+
+class CourseOutlineTool(Tool):
+    """Tool for getting course outlines including title, link, and lesson list"""
+
+    def __init__(self, vector_store: VectorStore):
+        self.store = vector_store
+        self.last_sources = []
+
+    def get_tool_definition(self) -> Dict[str, Any]:
+        return {
+            "name": "get_course_outline",
+            "description": "Get the outline of a course including its title, link, and complete lesson list",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "course_name": {
+                        "type": "string",
+                        "description": "Course title (partial matches work, e.g. 'MCP', 'Introduction')"
+                    }
+                },
+                "required": ["course_name"]
+            }
+        }
+
+    def execute(self, course_name: str) -> str:
+        # Resolve to exact course title
+        resolved_name = self.store._resolve_course_name(course_name)
+        if not resolved_name:
+            return f"No course found matching '{course_name}'."
+
+        # Get all courses metadata and find the matching one
+        all_courses = self.store.get_all_courses_metadata()
+        course_meta = None
+        for meta in all_courses:
+            if meta.get('title') == resolved_name:
+                course_meta = meta
+                break
+
+        if not course_meta:
+            return f"Could not retrieve metadata for course '{resolved_name}'."
+
+        # Format output
+        title = course_meta.get('title', 'Unknown')
+        link = course_meta.get('course_link', 'N/A')
+        lessons = course_meta.get('lessons', [])
+
+        output = f"Course: {title}\nLink: {link}\n\nLessons:"
+        for lesson in lessons:
+            output += f"\n  Lesson {lesson['number']}: {lesson['title']}"
+
+        # Track source for UI
+        source = title
+        if link and link != 'N/A':
+            source += f"||{link}"
+        self.last_sources = [source]
+
+        return output
+
 
 class ToolManager:
     """Manages available tools for the AI"""

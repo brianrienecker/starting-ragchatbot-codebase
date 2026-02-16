@@ -73,6 +73,13 @@ async def query_documents(request: QueryRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/reset")
+async def reset_session(request: QueryRequest):
+    """Reset a chat session"""
+    if request.session_id:
+        rag_system.session_manager.clear_session(request.session_id)
+    return {"status": "ok"}
+
 @app.get("/api/courses", response_model=CourseStats)
 async def get_course_stats():
     """Get course analytics and statistics"""
